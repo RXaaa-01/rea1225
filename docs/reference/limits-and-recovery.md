@@ -978,8 +978,9 @@ values. See [.NET bundles](../dotnet-bundles.md),
 [Android sparse images](../guides/firmware/android-sparse-image.md),
 [Android vbmeta](../guides/firmware/android-vbmeta.md),
 [media asset headers](../media-asset-headers.md),
-[Android DTBO partition images](../android-dtbo.md) and
-[Kubernetes audit logs](../guides/artifacts/kubernetes-audit-logs.md) for format semantics.
+[Android DTBO partition images](../android-dtbo.md),
+[Kubernetes audit logs](../guides/artifacts/kubernetes-audit-logs.md) and
+[Nuitka applications](../guides/artifacts/nuitka-python-applications.md) for format semantics.
 
 For [Android dynamic partition images](../guides/firmware/firmware-analysis.md#inventory-android-dynamic-partitions),
 `artifact_limits.android_super_image` bounds the declared metadata slot
@@ -998,7 +999,7 @@ the source and normalized movie sizes, top-level tag count, binary-data
 occurrence count, and total SymbolClass payload bytes.
 
 `artifact_limits.expanded_bytes` selects aggregate plaintext work for ZIP, Bun,
-SEA, PCK, ISO 9660, Deno, wxapkg, tar, macOS flat `.pkg` (including
+SEA, PCK, Nuitka, ISO 9660, Deno, wxapkg, tar, macOS flat `.pkg` (including
 `Scripts`/`Payload` cpio archive decoding and scaled cpio member and path-byte
 allowances, plus `Distribution`/`PackageInfo` metadata decoding and scaled
 metadata record and XML-node allowances), Android sparse image and Android DTBO
@@ -1016,7 +1017,8 @@ three formats also obey `artifact_limits.swf.movie_bytes`. Amiga Hunk does not u
 `artifact_limits.expanded_bytes`; its entries are stored ranges of the admitted
 file. Omission retains each archive's encoded-size-derived default. The
 .NET bundle group's own `expanded_bytes` controls its independently enforced
-bundle expansion.
+bundle expansion; the Nuitka group's own `expanded_bytes` wins over the global
+value, and a missing `nuitka.expanded_bytes` falls back to it.
 
 Mega Drive and Genesis ROM inventory admits a linear image of at most 8 MiB
 (`The Mega Drive ROM byte ceiling`, 8388608 bytes) and an SMD copier dump of
