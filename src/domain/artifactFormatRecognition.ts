@@ -35,6 +35,7 @@ import {
   endsInsideGodotPckMagic,
   hasGodotPckHeader,
 } from "./godotPckFormat.js";
+import { hasVpkHeader } from "./vpk.js";
 import { nesContainerFormat, parseInesLayout } from "./inesContainer.js";
 import { type MegaDriveLayout, recognizeMegaDriveRom } from "./megaDriveRom.js";
 import { hasGameBoyRomSignature } from "./gameBoyRomHeader.js";
@@ -261,6 +262,7 @@ export const ARTIFACT_FORMAT_RECOGNIZERS = [
     hasGodotPckHeader(prefix) || endsInsideGodotPckMagic(prefix, fileSize)
       ? { state: "recognized", format: "godot-pck" }
       : undefined,
+  when("vpk", hasVpkHeader),
   ({ prefix, fileSize }) =>
     hasUnityFsHeader(prefix) ||
     (fileSize < UNITYFS_SIGNATURE.length && hasUnityFsHeaderPrefix(prefix))

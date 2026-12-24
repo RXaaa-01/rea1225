@@ -10,6 +10,7 @@ import { amigaLoadFile } from "../../../../src/domain/amigaHunk.fixture.js";
 import { im4p } from "../../../../src/domain/apple/image4.fixture.js";
 import { applePefContainer } from "../../../../src/domain/apple/pef.fixture.js";
 import { bfltFile } from "../../../../src/domain/bfltExecutable.fixture.js";
+import { vpk } from "../../../../src/domain/vpk.fixture.js";
 import {
   gameBoyRom,
   gbaRom,
@@ -414,6 +415,34 @@ it("classifies a synthetic Mega Drive ROM", async () => {
   );
 
   expect(inspection.subject.root_format).toBe("mega-drive-rom");
+});
+
+it("lists VPK members and marks companion-archive bytes unavailable", async () => {
+  const directory = await createTestTempDirectory("rea-vpk-");
+  const path = await writeBytes("pak01_dir.vpk", () => vpk())(directory);
+  const evidence = parseEvidence(
+    await runProviderAnalysis(path, "inspect_artifact", {}).then(
+      projectCliAnalysisResult,
+    ),
+  );
+  const inspection = artifactInspectionResultSchema.parse(
+    evidence.normalized_result,
+  );
+
+  expect(inspection.subject.root_format).toBe("vpk");
+  const inventory = inspection.substeps[0]?.evidence.normalized_result;
+  expect(
+    inventory?.occurrences.find(
+      (row) => row.logical_path === "models/crate.mdl",
+    ),
+  ).toMatchObject({
+    hash_status: "unavailable",
+    format_metadata: {
+      kind: "vpk-entry",
+      storage: "archive",
+      archive_index: 3,
+    },
+  });
 });
 
 it("inventories a precompiled Lua chunk as lua-bytecode", async () => {
