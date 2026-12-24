@@ -30,7 +30,9 @@ import {
   recognizeMcubootPrefix,
 } from "./firmware/mcuboot.js";
 import { detectHexRecordEncoding } from "./firmware/hexRecords.js";
+import { hasMatterOtaIdentifier } from "./firmware/matterOta.js";
 import { recognizeUf2 } from "./firmware/uf2.js";
+import { hasZigbeeOtaIdentifier } from "./firmware/zigbeeOta.js";
 import {
   endsInsideGodotPckMagic,
   hasGodotPckHeader,
@@ -328,6 +330,8 @@ export const ARTIFACT_FORMAT_RECOGNIZERS = [
       ? { state: "recognized", format: "mcuboot" }
       : { state: "refused", format: "mcuboot", reason: MCUBOOT_V1_REFUSAL };
   },
+  when("zigbee-ota", hasZigbeeOtaIdentifier),
+  when("matter-ota", hasMatterOtaIdentifier),
   ({ prefix, fileSize }) =>
     hasNsoMagic(prefix, fileSize)
       ? { state: "recognized", format: "nso" }
