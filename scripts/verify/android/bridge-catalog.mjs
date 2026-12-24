@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
 import { Client } from "@modelcontextprotocol/client";
-import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { jadxBridgeIdentity } from "../../../dist/android/JadxRelease.js";
 import { completeEvidenceClient } from "../../lib/complete-evidence.mjs";
+import { createOwnedMcpStdioTransport } from "../../lib/owned-mcp-stdio.mjs";
+import { withVerifierCleanup } from "../../lib/verifier-cleanup.mjs";
+import {
+  onceConfirmed,
+  VerifierFixture,
+  withVerifierFixture,
+} from "../../lib/verifier-fixture.mjs";
 
 const STDERR_TAIL_BYTES = 64 * 1024;
 
@@ -59,71 +65,81 @@ export const verifyAndroidBridgeCatalog = async ({
 }) => {
   const bridgeIdentity = jadxBridgeIdentity();
   if (!bridgeIdentity.ok) throw new Error(bridgeIdentity.error);
-  const transport = new StdioClientTransport({
-    command: java,
-    args: [...jvmArguments, "-classpath", jar, bridge],
-    cwd: repository,
-    stderr: "pipe",
+  const fixture = await VerifierFixture.open({
+    prefix: "rea-android-bridge-",
+    private: false,
   });
-  let diagnostics = "";
-  transport.stderr?.on("data", (chunk) => {
-    diagnostics = `${diagnostics}${chunk}`.slice(-STDERR_TAIL_BYTES);
-  });
-  const client = completeEvidenceClient(
-    new Client({ name: "rea-bridge-catalog", version: "1" }),
-  );
-  try {
-    await client.connect(transport);
-    assert.deepEqual(
-      client.getServerVersion(),
-      {
-        name: bridgeIdentity.value.name,
-        version: bridgeIdentity.value.version,
-      },
-      "The bridge must report the identity REA expects",
+  await withVerifierFixture(fixture, async () => {
+    const transport = await createOwnedMcpStdioTransport({
+      command: java,
+      arguments: [...jvmArguments, "-classpath", jar, bridge],
+      cwd: repository,
+      expectedCommand: null,
+      sweepTokenOwnedProcesses: true,
+    });
+    const client = completeEvidenceClient(
+      new Client({ name: "rea-bridge-catalog", version: "1" }),
     );
-    const tools = new Map(
-      (await client.listTools()).tools.map((tool) => [tool.name, tool]),
+    const closeClient = fixture.releaseAfter(
+      onceConfirmed(() => client.close()),
     );
-    assert.deepEqual(
-      [...tools.keys()].sort(),
-      [...Object.keys(expectedInputs), "load_apk"].sort(),
-      "The bridge must advertise only the tools REA consumes",
+    const closeTransport = fixture.releaseAfter(
+      onceConfirmed(() => transport.close()),
     );
-    assert.ok(
-      tools.get("load_apk").inputSchema.properties?.path,
-      "load_apk must keep advertising the caller's target path",
-    );
-    for (const [name, expected] of Object.entries(expectedInputs)) {
-      const { inputSchema } = tools.get(name);
-      const properties = inputSchema.properties ?? {};
-      assert.deepEqual(
-        Object.keys(properties).sort(),
-        Object.keys(expected.properties).sort(),
-        `${name} input properties`,
-      );
-      for (const [field, type] of Object.entries(expected.properties))
-        assert.equal(
-          properties[field]?.type,
-          type,
-          `${name}.${field} must stay ${type}`,
+    await withVerifierCleanup(async () => {
+      try {
+        await client.connect(transport);
+        assert.deepEqual(
+          client.getServerVersion(),
+          {
+            name: bridgeIdentity.value.name,
+            version: bridgeIdentity.value.version,
+          },
+          "The bridge must report the identity REA expects",
         );
-      assert.deepEqual(
-        [...(inputSchema.required ?? [])].sort(),
-        [...expected.required].sort(),
-        `${name} required fields`,
-      );
-    }
-    console.log("PASS real bridge tool catalog and input schemas");
-  } catch (cause) {
-    const tail = diagnostics.trim();
-    if (tail === "") throw cause;
-    throw new Error(
-      `${cause instanceof Error ? cause.message : String(cause)}\n--- bridge stderr (last ${STDERR_TAIL_BYTES} bytes) ---\n${tail}`,
-      { cause },
-    );
-  } finally {
-    await client.close();
-    await transport.close();
-  }
+        const tools = new Map(
+          (await client.listTools()).tools.map((tool) => [tool.name, tool]),
+        );
+        assert.deepEqual(
+          [...tools.keys()].sort(),
+          [...Object.keys(expectedInputs), "load_apk"].sort(),
+          "The bridge must advertise only the tools REA consumes",
+        );
+        assert.ok(
+          tools.get("load_apk").inputSchema.properties?.path,
+          "load_apk must keep advertising the caller's target path",
+        );
+        for (const [name, expected] of Object.entries(expectedInputs)) {
+          const { inputSchema } = tools.get(name);
+          const properties = inputSchema.properties ?? {};
+          assert.deepEqual(
+            Object.keys(properties).sort(),
+            Object.keys(expected.properties).sort(),
+            `${name} input properties`,
+          );
+          for (const [field, type] of Object.entries(expected.properties))
+            assert.equal(
+              properties[field]?.type,
+              type,
+              `${name}.${field} must stay ${type}`,
+            );
+          assert.deepEqual(
+            [...(inputSchema.required ?? [])].sort(),
+            [...expected.required].sort(),
+            `${name} required fields`,
+          );
+        }
+        console.log("PASS real bridge tool catalog and input schemas");
+      } catch (cause) {
+        const tail = (transport.diagnostics()?.stderr ?? "")
+          .slice(-STDERR_TAIL_BYTES)
+          .trim();
+        if (tail === "") throw cause;
+        throw new Error(
+          `${cause instanceof Error ? cause.message : String(cause)}\n--- bridge stderr (last ${STDERR_TAIL_BYTES} bytes) ---\n${tail}`,
+          { cause },
+        );
+      }
+    }, [closeClient, closeTransport]);
+  });
 };
