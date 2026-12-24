@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import { freezeJsonSnapshot } from "./immutableJson.js";
+import type { JsonValue } from "./jsonValue.js";
 import canonicalize from "canonicalize";
 
 import {
@@ -74,10 +76,10 @@ describe("streamed JSON representation", () => {
     expect(() => jsonByteLength(value)).toThrow("unexpected read past budget");
   });
 
-  it("bounds escaping work for long keys and values by the remaining bytes", () => {
+  it("bounds escaping work for long roots, keys and values by the remaining bytes", () => {
     const block = "\u0000".repeat(8192);
     const long = block + "😀";
-    for (const value of [{ name: long }, { [long]: true }]) {
+    for (const value of [long, { name: long }, { [long]: true }]) {
       const exact = Buffer.byteLength(JSON.stringify(value));
       const stringify = vi.spyOn(JSON, "stringify");
       try {
@@ -340,5 +342,64 @@ describe("JSON text equality without whole-document strings", () => {
     const circular: Record<string, unknown> = {};
     circular.self = circular;
     expectComparisonError({ a: circular }, { b: 1 }, "circular reference");
+  });
+});
+
+describe("shared JSON size measurement", () => {
+  it("charges every occurrence but measures shared snapshot branches once per depth", () => {
+    const leaf = { label: "雪😀\n" };
+    let tree: JsonValue = leaf;
+    for (let depth = 0; depth < 10; depth++) tree = [tree, tree];
+    const snapshot = freezeJsonSnapshot(tree);
+    const text = JSON.stringify(snapshot);
+    const bytes = Buffer.byteLength(text);
+    const keys = vi.spyOn(Object, "keys");
+    try {
+      const measured = jsonByteLength(snapshot);
+      const units = jsonTextCodeUnits(snapshot);
+      const visits = keys.mock.calls.filter(([value]) => value === leaf).length;
+      expect(measured).toBe(bytes);
+      expect(units).toBe(text.length);
+      expect(visits).toBe(2);
+    } finally {
+      keys.mockRestore();
+    }
+    expect(jsonByteLength(snapshot, bytes)).toBe(bytes);
+    expect(jsonByteLength(snapshot, bytes - 1)).toBeGreaterThan(bytes - 1);
+  });
+
+  it("reads repeated objects with changing members outside immutable snapshots", () => {
+    let reads = 0;
+    const row = Object.freeze({
+      get name() {
+        return ++reads === 1 ? "a" : "second";
+      },
+    });
+    const expected = JSON.stringify([{ name: "a" }, { name: "second" }]);
+    expect(jsonByteLength([row, row])).toBe(Buffer.byteLength(expected));
+    reads = 0;
+    expect(jsonTextCodeUnits([row, row])).toBe(expected.length);
+  });
+
+  it("replaces a completed branch when another object occupies its depth", () => {
+    const row = { id: 1 };
+    const other = { id: "雪", flags: [true, false] };
+    const snapshot = freezeJsonSnapshot([
+      row,
+      row,
+      other,
+      other,
+      row,
+      [row, row],
+    ]);
+    const text = JSON.stringify(snapshot);
+    const bytes = Buffer.byteLength(text);
+    expect(jsonTextCodeUnits(snapshot)).toBe(text.length);
+    for (let budget = 0; budget < bytes; budget++) {
+      const measured = jsonByteLength(snapshot, budget);
+      expect(measured).toBeGreaterThan(budget);
+      expect(measured).toBeLessThanOrEqual(bytes);
+    }
+    expect(jsonByteLength(snapshot, bytes)).toBe(bytes);
   });
 });
