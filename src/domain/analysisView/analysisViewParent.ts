@@ -12,7 +12,10 @@ import { analysisInputErrorFromIssues } from "../inputIssueProjection.js";
 import { err, ok, type Result } from "../result.js";
 import { ownedJsonValueSchema } from "../jsonValue.js";
 import { EvidenceIntegrityError } from "../evidenceErrors.js";
-import type { systemdJournalObjectHeaderSchema } from "../formatMetadata/androidAndSystemMetadata.js";
+import type {
+  ntfsMftMetadataSchema,
+  systemdJournalObjectHeaderSchema,
+} from "../formatMetadata/androidAndSystemMetadata.js";
 
 export const validateAnalysisViewSubject = (
   subject: Evidence["subject"] | undefined,
@@ -28,9 +31,9 @@ export const validateAnalysisViewSubject = (
       );
 };
 
-export type FormatRecordHeader = z.output<
-  typeof systemdJournalObjectHeaderSchema
->;
+export type FormatRecordHeader =
+  | z.output<typeof systemdJournalObjectHeaderSchema>
+  | z.output<typeof ntfsMftMetadataSchema>["record_headers"][number];
 
 export interface AnalysisViewParent {
   readonly evidenceId: string;
