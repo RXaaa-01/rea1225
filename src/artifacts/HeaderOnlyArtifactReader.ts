@@ -14,6 +14,8 @@ import {
   hasLabviewRsrcHeader,
   LABVIEW_RSRC_HEADER_BYTES,
 } from "../domain/labview/labviewArtifact.js";
+import { observePythonBytecodePrefix } from "../domain/python/pythonBytecodeIdentity.js";
+import { PYTHON_PYC_HEADER_BYTES } from "../domain/python/pythonPyc.js";
 import { truncatedInput } from "../domain/parseFailure.js";
 import {
   hasSqliteHeader,
@@ -76,6 +78,19 @@ const headers = {
     required: `Binary plist header needs ${String(BINARY_PLIST_HEADER_BYTES)} bytes`,
     admitsOtherEncodings: true,
   },
+  "python-pyc": {
+    label: "python-pyc",
+    bytes: PYTHON_PYC_HEADER_BYTES,
+    headerBytes: (prefix: Uint8Array) => {
+      const observed = observePythonBytecodePrefix(prefix);
+      return observed.state === "framed"
+        ? observed.identity?.headerBytes
+        : undefined;
+    },
+    malformed: "python-pyc magic does not match",
+    required: (bytes: number) =>
+      `CPython pyc header needs ${String(bytes)} bytes`,
+  },
   "windows-shortcut": {
     label: "Windows shortcut",
     bytes: SHELL_LINK_HEADER_BYTES,
@@ -108,7 +123,13 @@ export class HeaderOnlyArtifactReader extends PositionalArtifactReader<never> {
       initial.size,
       signal,
     );
-    if (!header.matches(prefix, initial.size)) {
+    const requiredBytes =
+      "headerBytes" in header
+        ? header.headerBytes(prefix)
+        : header.matches(prefix, initial.size)
+          ? header.bytes
+          : undefined;
+    if (requiredBytes === undefined) {
       if ("admitsOtherEncodings" in header)
         return {
           entries: [],
@@ -116,19 +137,24 @@ export class HeaderOnlyArtifactReader extends PositionalArtifactReader<never> {
         };
       throw malformedArtifact(this.format, header.malformed);
     }
-    if (available < header.bytes)
+    if (available < requiredBytes) {
+      const required =
+        typeof header.required === "function"
+          ? header.required(requiredBytes)
+          : header.required;
       throw artifactParseFailure(
         truncatedInput(
           this.format,
-          `${header.required}; the file holds ${String(initial.size)}`,
+          `${required}; the file holds ${String(initial.size)}`,
           {
             offset: 0,
             field: "header",
-            extent: { availableBytes: available, requiredBytes: header.bytes },
+            extent: { availableBytes: available, requiredBytes },
           },
         ),
         signal,
       );
+    }
     return { entries: [], coverage: { status: "complete", limitations: [] } };
   }
 }

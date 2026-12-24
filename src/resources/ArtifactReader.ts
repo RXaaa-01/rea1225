@@ -243,6 +243,7 @@ export interface ArtifactReader {
     | "evtx"
     | "sqlite"
     | "hermes-bytecode"
+    | "python-pyc"
     | "windows-shortcut"
     | "plist"
     | "dds"
