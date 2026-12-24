@@ -202,6 +202,7 @@ export interface ProviderProcessSupervisorOptions {
   readonly captureStdout?: boolean;
   readonly maxDiagnosticBytes?: ProcessDiagnosticBudget;
   readonly diagnosticRetention?: "head" | "tail";
+  readonly onOutput?: (stream: "stdout" | "stderr", bytes: Buffer) => void;
   readonly onDiagnostic?: (event: ProviderProcessDiagnostic) => void;
   readonly onMemoryLimit?: () => void;
 }
@@ -756,11 +757,15 @@ export class ProviderProcessSupervisor {
     return this.#release;
   }
 
+  markStopRequested(): void {
+    if (this.launch.ownsProcessLifetime && this.#exitObservation === undefined)
+      this.#stopRequested = true;
+  }
+
   stop(
     options: ProviderProcessStopOptions = {},
   ): Promise<ProviderProcessStopResult> {
-    if (this.launch.ownsProcessLifetime && this.#exitObservation === undefined)
-      this.#stopRequested = true;
+    this.markStopRequested();
     this.#stopPromise ??= this.#stop(options)
       .then((result) => {
         if (result.status === "incomplete") this.#stopPromise = undefined;
@@ -944,6 +949,7 @@ export class ProviderProcessSupervisor {
     chunk: Buffer | string,
   ): void {
     const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    this.#options.onOutput?.(stream, bytes);
     if (stream === "stdout") {
       this.#stdoutMarker?.scan(bytes, this.#stdoutObservedBytes);
       this.#stdoutObservedBytes += bytes.byteLength;
