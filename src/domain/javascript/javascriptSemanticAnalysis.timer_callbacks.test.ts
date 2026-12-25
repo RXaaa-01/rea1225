@@ -1,5 +1,7 @@
 import { expect, it } from "vitest";
 
+import { analyzeCommonJsSemanticFixture } from "../../../tests/fixtures/javascriptCommonJsAnalysis.js";
+
 import { analyzeJavaScriptSemantics } from "./javascriptSemanticAnalysis.js";
 
 const nodeTimersCalls = (call: string) =>
@@ -30,6 +32,58 @@ it.each([
   ["a setInterval regexp callback", `setInterval(/re/, 0)`],
 ] as const)("emits no node timers schedule for %s", (_name, call) => {
   expect(nodeTimersCalls(call)).toEqual([]);
+});
+
+it.each([
+  [
+    "a bound string callback",
+    `const callback = "code"; setTimeout(callback, 0)`,
+  ],
+  ["a bound numeric callback", `const callback = 1; setTimeout(callback, 0)`],
+  ["a bound BigInt callback", `const callback = 1n; setTimeout(callback, 0)`],
+  ["a bound regexp callback", `const callback = /re/; setTimeout(callback, 0)`],
+  [
+    "a callback captured before direct eval changes the original",
+    `let original = "code"; const callback = original; eval("original = () => {}"); setTimeout(callback, 0)`,
+  ],
+  [
+    "a callback bound to another binding",
+    `const literal = "code"; const callback = literal; setTimeout(callback, 0)`,
+  ],
+  [
+    "a bound string setInterval callback",
+    `const callback = "code"; setInterval(callback, 0)`,
+  ],
+  [
+    "a bound string setImmediate callback",
+    `const callback = "code"; setImmediate(callback)`,
+  ],
+] as const)("emits no node timers schedule for %s", (_name, call) => {
+  expect(nodeTimersCalls(call)).toEqual([]);
+});
+
+it.each([
+  [
+    "a bound function",
+    `const callback = function () {}; setTimeout(callback, 0)`,
+  ],
+  [
+    "a reassigned callback",
+    `let callback = "code"; callback = () => {}; setTimeout(callback, 0)`,
+  ],
+  [
+    "a callback reassigned by direct eval",
+    `let callback = "code"; eval("callback = () => {}"); setTimeout(callback, 0)`,
+  ],
+  [
+    "an alias of a callback reassigned before capture by direct eval",
+    `let original = "code"; eval("original = () => {}"); const callback = original; setTimeout(callback, 0)`,
+  ],
+  ["a bound class", `const callback = class {}; setTimeout(callback, 0)`],
+] as const)("keeps the node timers schedule for %s", (_name, call) => {
+  expect(nodeTimersCalls(call)).toEqual([
+    { kind: "schedule", method: "setTimeout" },
+  ]);
 });
 
 it.each([
@@ -121,4 +175,29 @@ it.each([
 it("still drops a global callback when no eval can shadow it", () => {
   expect(sloppyTimersCalls(`setTimeout(undefined, 0)`)).toEqual([]);
   expect(sloppyTimersCalls(`setTimeout(NaN, 0)`)).toEqual([]);
+});
+
+it("keeps a Node timer when its callback captures the CommonJS wrapper require", () => {
+  const calls = (alias: string) =>
+    analyzeCommonJsSemanticFixture(`
+      const { setTimeout } = require("node:timers");
+      ${alias}
+      setTimeout(callback, 0, "node:path");
+    `).timerOperations.map(({ kind, method }) => ({ kind, method }));
+  expect(calls('const callback = require; var require = "code";')).toEqual([
+    { kind: "schedule", method: "setTimeout" },
+  ]);
+  expect(calls('var require = "code"; const callback = require;')).toEqual([]);
+});
+
+it("keeps a Node timer when a classic script can change its global var", () => {
+  const calls = (decl: string) =>
+    analyzeJavaScriptSemantics(`
+      const { setTimeout } = require("node:timers");
+      ${decl} callback = "code";
+      globalThis.callback = () => {};
+      setTimeout(callback, 0);
+    `).timerOperations.map(({ kind, method }) => ({ kind, method }));
+  expect(calls("var")).toEqual([{ kind: "schedule", method: "setTimeout" }]);
+  expect(calls("const")).toEqual([]);
 });

@@ -28,10 +28,12 @@ import {
   bindingMethodMayHaveChanged,
   bindingObjectEscapedOutside,
   opaqueCodeMayChangeGlobalRead,
+  opaqueCodeMayRebindBinding,
   requiredModuleSurfaceTouched,
 } from "./javascriptSemanticEffectLog.js";
 import { createGlobalReferenceReader } from "./javascriptSemanticAmbientWrites.js";
 import { semanticGlobalCodeSites } from "./javascriptSemanticEffectRecord.js";
+import { javaScriptRuntimeContext } from "./javascriptSourceParser.js";
 import { range } from "./javascriptStaticAnalysisHelpers.js";
 import {
   builtinDataEffectCallablePath,
@@ -401,13 +403,43 @@ const schedulesWithNonFunctionCallback = (
   const argument = node.arguments[0];
   if (argument === undefined) return true;
   if (t.isSpreadElement(argument)) return false;
-  const value = unwrapJavaScriptExpression(argument).node;
-  if (isNonCallableExpression(value)) return true;
-  return (
-    t.isIdentifier(value) &&
-    ["undefined", "NaN", "Infinity"].includes(value.name) &&
-    isIntrinsicGlobalReference(value, state, value.name)
-  );
+  let value = unwrapJavaScriptExpression(argument).node;
+  const seen = new Set<string>();
+  for (;;) {
+    if (isNonCallableExpression(value)) return true;
+    if (
+      t.isIdentifier(value) &&
+      ["undefined", "NaN", "Infinity"].includes(value.name) &&
+      isIntrinsicGlobalReference(value, state, value.name)
+    )
+      return true;
+    if (!t.isIdentifier(value)) return false;
+    const binding = resolveSemanticBindingState(state, value, value.name);
+    if (
+      binding === undefined ||
+      seen.has(binding.bindingId) ||
+      opaqueCodeMayRebindBinding(binding, state, value)
+    )
+      return false;
+    seen.add(binding.bindingId);
+    const initializer = semanticStableInitializer(binding, state);
+    if (initializer === undefined || initializer.projection.length !== 0)
+      return false;
+    if (
+      binding.declarationKinds.has("var") &&
+      state.scopesById.get(binding.scopeId)?.kind === "program" &&
+      javaScriptRuntimeContext(state.program) === "unknown"
+    )
+      return false;
+    const read = semanticBindingAtRead(binding, value, state);
+    if (
+      !read.hasDefiniteInitializer ||
+      read.binding.initializers[0] !== initializer ||
+      read.binding.referenceInitializers.length !== 0
+    )
+      return false;
+    value = unwrapJavaScriptExpression(initializer.node).node;
+  }
 };
 
 const schedulesWithInvalidDelay = (
