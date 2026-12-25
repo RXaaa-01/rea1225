@@ -237,6 +237,7 @@ const inputCases = (
 
 const relativeInspectionPaths = [
   ["inspect_dwarf_units", "program"],
+  ["inspect_autoit_autohotkey", "program"],
   ["identify_native_toolchain", "program"],
   ["inspect_elf_dependencies", "program"],
   ["inspect_elf_notes", "program"],
