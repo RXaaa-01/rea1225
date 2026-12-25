@@ -70,6 +70,7 @@ import {
   hasUnityFsHeaderPrefix,
   UNITYFS_SIGNATURE,
 } from "./unityfsFormat.js";
+import { hasXnbHeader } from "./xnb.js";
 import { hasMftFileRecordHeader } from "./windows/ntfsMft.js";
 import {
   hasMamSignature,
@@ -270,6 +271,7 @@ export const ARTIFACT_FORMAT_RECOGNIZERS = [
     hasWxapkgEncryptedMagic(prefix, fileSize) || hasWxapkgMagic(prefix)
       ? { state: "recognized", format: "wxapkg" }
       : undefined,
+  when("xnb", hasXnbHeader),
   ({ prefix, fileSize }) =>
     hasImage4Prefix(prefix) ||
     image4TruncatedMagicPrefix(prefix, fileSize) !== undefined

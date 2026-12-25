@@ -213,6 +213,14 @@ export const wxapkgReaderLimitsSchema = z.strictObject({
 });
 export type WxapkgReaderLimits = z.output<typeof wxapkgReaderLimitsSchema>;
 
+export const DEFAULT_XNB_READER_LIMITS = {
+  manifest_bytes: 64 * 1024,
+};
+export const xnbReaderLimitsSchema = z.strictObject({
+  manifest_bytes: representedBytes,
+});
+export type XnbReaderLimits = z.output<typeof xnbReaderLimitsSchema>;
+
 export const DEFAULT_ZIP_READER_LIMITS = {
   member_count: DEFAULT_ARTIFACT_MEMBER_COUNT,
 };
@@ -474,6 +482,15 @@ export const artifactReaderLimitsInputSchema = z.strictObject({
     .describe(
       `wxapkg admission; omitted fields use ${JSON.stringify(DEFAULT_WXAPKG_READER_LIMITS)}. Table bytes bound the member table read; directory bytes bound its retained representation.`,
     ),
+  xnb: z
+    .strictObject({
+      manifest_bytes:
+        xnbReaderLimitsSchema.shape.manifest_bytes.exactOptional(),
+    })
+    .exactOptional()
+    .describe(
+      `XNB type reader list admission; omitted fields use ${JSON.stringify(DEFAULT_XNB_READER_LIMITS)}. A longer list is reported as unread.`,
+    ),
   zip: z
     .strictObject({
       member_count: zipReaderLimitsSchema.shape.member_count.exactOptional(),
@@ -568,6 +585,7 @@ const readerLimitGroups = {
   android_dtbo: androidDtboReaderLimitsSchema,
   deno: denoReaderLimitsSchema,
   wxapkg: wxapkgReaderLimitsSchema,
+  xnb: xnbReaderLimitsSchema,
   zip: zipReaderLimitsSchema,
   ar: arReaderLimitsSchema,
   dotnet_assembly: dotnetAssemblyReaderLimitsSchema,
@@ -596,6 +614,7 @@ export const artifactReaderLimitsSchema =
     dotnet_assembly: dotnetAssemblyReaderLimitsSchema.exactOptional(),
     dotnet_resources: dotnetResourcesReaderLimitsSchema.exactOptional(),
     zip: zipReaderLimitsSchema.exactOptional(),
+    xnb: xnbReaderLimitsSchema.exactOptional(),
     kubernetes_audit_log: kubernetesAuditLogReaderLimitsSchema.exactOptional(),
   });
 
@@ -658,6 +677,7 @@ export const resolveArtifactReaderLimits = (
     ...selected?.deno,
   },
   wxapkg: { ...DEFAULT_WXAPKG_READER_LIMITS, ...selected?.wxapkg },
+  xnb: { ...DEFAULT_XNB_READER_LIMITS, ...selected?.xnb },
   zip: {
     ...DEFAULT_ZIP_READER_LIMITS,
     member_count: memberCount,

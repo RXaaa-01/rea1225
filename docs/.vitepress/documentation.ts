@@ -510,6 +510,7 @@ export const documentationSections = [
       guideAtRoute("Nintendo 64 ROMs", "/n64-roms", "guides/firmware/"),
       guideAtRoute("PlayStation executables", "/psx-exe", "guides/firmware/"),
       guideAtRoute("Flash SWF files", "/swf-artifacts", "guides/artifacts/"),
+      guideAtRoute("XNB content assets", "/xnb-assets", "guides/artifacts/"),
       guideAtRoute("Unix ar archives", "/ar-archives", "guides/artifacts/"),
       guideAtRoute(
         "MetaTrader compiled programs (EX4 and EX5)",
