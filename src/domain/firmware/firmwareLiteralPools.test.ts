@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   classifyLoadedConstant,
   EMPTY_SVD_PERIPHERAL_PROFILE,
+  findSvdMatch,
   parseSvdPeripheralSpans,
+  parseSvdPeripheralSpansSteps,
   type SvdPeripheralProfile,
 } from "./firmwareLiteralPoolRegions.js";
 import { scanFirmwareLiteralPools } from "./firmwareLiteralPoolScanner.js";
@@ -1228,4 +1230,69 @@ describe("firmwareLiteralPools domain scanner", () => {
       },
     ]);
   });
+
+  const svdRegister = `<register><name>R0</name><addressOffset>0x0</addressOffset><size>32</size></register>`;
+  const svdCluster = (name: string, body: string, derivedFrom?: string) =>
+    `<cluster${derivedFrom === undefined ? "" : ` derivedFrom="${derivedFrom}"`}><name>${name}</name><addressOffset>0x10</addressOffset>${body}</cluster>`;
+  const svdSelfReferences = (count: number) =>
+    Array.from({ length: count }, (_, index) =>
+      svdCluster(`C${String(index)}`, "", "A"),
+    ).join("");
+
+  it.each([
+    [
+      "its parent",
+      svdCluster("A", svdRegister + svdCluster("C", "", "A")),
+      [0x10],
+      [0x20],
+    ],
+    [
+      "its grandparent",
+      svdCluster(
+        "A",
+        svdRegister + svdCluster("B", svdRegister + svdCluster("C", "", "A")),
+      ),
+      [0x10, 0x20],
+      [0x30],
+    ],
+    [
+      "each other's parent",
+      svdCluster(
+        "A",
+        svdRegister + svdCluster("M", svdRegister + svdCluster("X", "", "B")),
+      ) +
+        svdCluster(
+          "B",
+          svdRegister + svdCluster("N", svdRegister + svdCluster("Y", "", "A")),
+        ),
+      [0x10, 0x20, 0x30],
+      [0x50],
+    ],
+    [
+      "a shared parent twelve times",
+      svdCluster("A", svdRegister + svdSelfReferences(12)),
+      [0x10],
+      [0x20],
+    ],
+  ] as const)(
+    "drops a cyclic cluster that derives from %s",
+    (_name, registers, present, absent) => {
+      const steps = parseSvdPeripheralSpansSteps(
+        `<device><peripherals><peripheral><name>P</name><baseAddress>0x40000000</baseAddress><registers>${registers}</registers></peripheral></peripherals></device>`,
+      );
+      let pulled = 0;
+      let next = steps.next();
+      while (!next.done && pulled < 200) {
+        pulled += 1;
+        next = steps.next();
+      }
+      if (!next.done || !next.value.ok)
+        throw new Error("the SVD expansion did not finish");
+      const profile = next.value.value;
+      for (const offset of present)
+        expect(findSvdMatch(0x4000_0000 + offset, profile)).toBeDefined();
+      for (const offset of absent)
+        expect(findSvdMatch(0x4000_0000 + offset, profile)).toBeUndefined();
+    },
+  );
 });
