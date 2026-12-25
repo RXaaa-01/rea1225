@@ -730,6 +730,7 @@ it.each([
   "GDPC.txt",
   "UnityFS",
   "-rom1fs-",
+  "XBEH-notes.txt",
 ])(
   "recognizes a tar whose first member name %j spells another format's magic",
   (name) => {

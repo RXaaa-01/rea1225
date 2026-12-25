@@ -19,6 +19,7 @@ import { megaDriveRom } from "../../../../src/domain/megaDriveRom.fixture.js";
 import { mqlProgram } from "../../../../src/domain/mqlProgram.fixture.js";
 import { n64RomImage } from "../../../../src/domain/n64Rom.fixture.js";
 import { psxExe } from "../../../../src/domain/psxExe.fixture.js";
+import { XBE_FIXTURE_ENTRY, xbe } from "../../../../src/domain/xbe.fixture.js";
 import { windowsShortcutBytes } from "../../../fixtures/binaryDiagnostics/windowsShortcut.js";
 import { prefetchFixture } from "../../../../src/artifacts/windows/Prefetch.fixture.js";
 import { baml, bamlDocument, knownType } from "../../../fixtures/baml.js";
@@ -504,6 +505,63 @@ it("inventories a Nintendo 64 ROM in any byte order as n64-rom", async () => {
     source_order: "v64",
     decoded: true,
   });
+});
+
+it("inventories an XBE as xbe without executing it", async () => {
+  const directory = await createTestTempDirectory("rea-xbe-");
+  const path = await writeBytes("default.xbe", () => xbe())(directory);
+  const evidence = parseEvidence(
+    await runProviderAnalysis(path, "inspect_artifact", {}).then(
+      projectCliAnalysisResult,
+    ),
+  );
+  const inspection = artifactInspectionResultSchema.parse(
+    evidence.normalized_result,
+  );
+
+  expect(inspection.subject.root_format).toBe("xbe");
+  const inventory = inspection.substeps[0]?.evidence.normalized_result;
+  expect(
+    inventory?.occurrences.find((row) => row.logical_path === ".")
+      ?.format_metadata,
+  ).toMatchObject({
+    kind: "xbe",
+    entry_point_candidates: [
+      { build: "retail", address: XBE_FIXTURE_ENTRY, section_index: 0 },
+    ],
+    certificate: { title_name: "Test Title", regions: expect.any(Array) },
+  });
+  expect(
+    inventory?.occurrences.find((row) => row.logical_path === "section-0.bin")
+      ?.format_metadata,
+  ).toMatchObject({ kind: "xbe-entry", role: "section", name: ".text" });
+});
+
+it("applies the caller's header limit when inspecting an XBE", async () => {
+  const directory = await createTestTempDirectory("rea-xbe-limit-");
+  const path = await writeBytes("default.xbe", () => xbe())(directory);
+  const inspect = async (headerBytes: number) =>
+    projectCliAnalysisResult(
+      await runProviderAnalysis(path, "inspect_artifact", {
+        artifact_limits: { xbe: { header_bytes: headerBytes } },
+      }),
+    );
+
+  expect(await inspect(0xfff)).toMatchObject({
+    code: "resource_constraint",
+    details: {
+      reader_limit: {
+        parameter: "artifact_limits.xbe.header_bytes",
+        effective_value: 0xfff,
+        required_value: 0x1000,
+      },
+    },
+  });
+  expect(
+    artifactInspectionResultSchema.parse(
+      parseEvidence(await inspect(0x1000)).normalized_result,
+    ).subject.root_format,
+  ).toBe("xbe");
 });
 
 it("inventories a PS-X EXE as psx-exe without executing it", async () => {
