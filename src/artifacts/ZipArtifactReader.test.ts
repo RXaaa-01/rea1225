@@ -187,6 +187,32 @@ it.each([
   },
 );
 
+it("reports a fixed record cut short inside a carrier region as truncated", async () => {
+  const path = join(await createTestTempDirectory("rea-zip-region-"), "a.exe");
+  const region = { offset: 64, bytes: 10 };
+  const carrier = Buffer.alloc(256);
+  carrier.write("PK\x03\x04", region.offset, "latin1");
+  await writeFile(path, carrier);
+  const reader = new ZipArtifactReader(
+    path,
+    "squirrel-setup",
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    region,
+  );
+  try {
+    await expect(collectEntries(reader)).rejects.toMatchObject({
+      reason: "truncated",
+      parseFailure: { extent: { availableBytes: 10, requiredBytes: 30 } },
+    });
+  } finally {
+    await reader.close();
+  }
+});
+
 it("only reads ZIP fixed record signatures for potentially short files", async () => {
   const read = vi.fn(() => Promise.resolve(Buffer.from("other format")));
   await expect(zipRecordShortfall(3, read)).resolves.toBeUndefined();
