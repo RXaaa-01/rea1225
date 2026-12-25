@@ -264,6 +264,7 @@ export interface GhidraHeadlessLauncherOptions {
   readonly pspExtension?: GhidraPspExtension;
   readonly mipsSoftFloat?: true;
   readonly xtensaCall0?: true;
+  readonly armBaseFloat?: true;
   readonly elfImageBase?: string;
   readonly riscvCallingConvention?: GhidraRiscvCallingConvention;
   readonly riscvLoadPreparation?: GhidraRiscvLoadPreparation;
@@ -486,6 +487,9 @@ export class GhidraHeadlessLauncher implements GhidraLauncher {
         ...(this.options.xtensaCall0 === undefined
           ? {}
           : { xtensaCall0: this.options.xtensaCall0 }),
+        ...(this.options.armBaseFloat === undefined
+          ? {}
+          : { armBaseFloat: this.options.armBaseFloat }),
         ...(this.options.riscvCallingConvention === undefined
           ? {}
           : {
@@ -852,6 +856,7 @@ export interface GhidraHeadlessArgumentOptions {
   readonly psp?: true;
   readonly mipsSoftFloat?: true;
   readonly xtensaCall0?: true;
+  readonly armBaseFloat?: true;
   readonly riscvCallingConvention?: GhidraRiscvCallingConvention;
   readonly riscvLoadPreparation?: GhidraRiscvLoadPreparation;
   readonly dosMz?: true;
@@ -880,6 +885,7 @@ type ExistingProjectOptions = Pick<
   | "languageOverride"
   | "mipsSoftFloat"
   | "xtensaCall0"
+  | "armBaseFloat"
   | "riscvCallingConvention"
   | "riscvLoadPreparation"
   | "elfImageBase"
@@ -921,6 +927,8 @@ const validateExistingProjectOptions = (
       throw new GhidraAdmissionError("existing_project_riscv_load_preparation");
     if (options.xtensaCall0 === true)
       throw new GhidraAdmissionError("existing_project_xtensa_call0");
+    if (options.armBaseFloat === true)
+      throw new GhidraAdmissionError("existing_project_arm_base_float");
     if (options.elfImageBase !== undefined)
       throw new GhidraAdmissionError("existing_project_elf_image_base");
     if (
@@ -1216,6 +1224,12 @@ export const ghidraHeadlessArguments = (
       ? [
           "-postScript",
           scriptPath.join(bridgeDirectory, GHIDRA_BRIDGE_SOURCES.xtensaCall0),
+        ]
+      : []),
+    ...(options.armBaseFloat === true && options.packedProgramPath === undefined
+      ? [
+          "-postScript",
+          scriptPath.join(bridgeDirectory, GHIDRA_BRIDGE_SOURCES.armBaseFloat),
         ]
       : []),
     ...(options.riscvCallingConvention === undefined
