@@ -9,6 +9,12 @@ import { createSystemProcessOwnershipHost } from "./ProcessOwnershipObservation.
 import { ProcessOwnershipEvidenceOwner } from "./ProcessOwnershipEvidence.js";
 import { processRow } from "./ProcessOwnership.fixture.js";
 
+it("exposes procfs process identity inspection on Android", () => {
+  const host = createSystemProcessOwnershipHost("android", {});
+  expect(host.processIdentities).toBeTypeOf("function");
+  expect(host.captureBaseline).toBeTypeOf("function");
+});
+
 const observedIdentity = (entry: ProcessTableEntry, identity: string) => ({
   state: "readable" as const,
   identity,
