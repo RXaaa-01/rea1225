@@ -168,6 +168,7 @@ The [REA website](https://rea.tools/) has worked examples and product pages.
 - [Erlang BEAM files](erlang-beam.md)
 - [Godot PCK archives](godot-pck.md)
 - [UnityFS AssetBundle archives](unityfs.md)
+- [GameMaker data files](guides/artifacts/gamemaker-data.md)
 - [iNES containers](ines-containers.md)
 - [Game Boy ROMs](guides/firmware/game-boy-roms.md)
 - [Game Boy Advance ROMs](guides/firmware/gba-roms.md)

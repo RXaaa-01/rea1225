@@ -1,7 +1,10 @@
 import { sha256 } from "../../../support/sha256.js";
-import { artifactInventoryResultSchema } from "../../../../src/domain/artifactGraph.js";
+import {
+  artifactExtractionResultSchema,
+  artifactInventoryResultSchema,
+} from "../../../../src/domain/artifactGraph.js";
 import { projectCliAnalysisResult } from "../../../../src/cli/projectCliAnalysisResult.js";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { expect, it } from "vitest";
@@ -18,6 +21,7 @@ import { luaBytecodeChunk } from "../../../../src/domain/luaBytecode.fixture.js"
 import { megaDriveRom } from "../../../../src/domain/megaDriveRom.fixture.js";
 import { mqlProgram } from "../../../../src/domain/mqlProgram.fixture.js";
 import { n64RomImage } from "../../../../src/domain/n64Rom.fixture.js";
+import { gameMakerData } from "../../../../src/domain/gameMakerData.fixture.js";
 import { psxExe } from "../../../../src/domain/psxExe.fixture.js";
 import { windowsShortcutBytes } from "../../../fixtures/binaryDiagnostics/windowsShortcut.js";
 import { prefetchFixture } from "../../../../src/artifacts/windows/Prefetch.fixture.js";
@@ -466,6 +470,68 @@ it("inventories a precompiled Lua chunk as lua-bytecode", async () => {
     parameters: 1,
   });
 });
+
+it("inventories GameMaker data chunks through the public artifact route", async () => {
+  const directory = await createTestTempDirectory("rea-gamemaker-");
+  const path = await writeBytes("data.win", () => gameMakerData())(directory);
+  const evidence = parseEvidence(
+    await runProviderAnalysis(path, "inspect_artifact", {}).then(
+      projectCliAnalysisResult,
+    ),
+  );
+  const inspection = artifactInspectionResultSchema.parse(
+    evidence.normalized_result,
+  );
+
+  expect(inspection.subject.root_format).toBe("gamemaker-data");
+  const inventory = inspection.substeps[0]?.evidence.normalized_result;
+  expect(
+    inventory?.occurrences.find((row) => row.logical_path === ".")
+      ?.format_metadata,
+  ).toMatchObject({ kind: "gamemaker-data", name: "test_game" });
+  expect(inventory?.occurrences.map((row) => row.logical_path).sort()).toEqual([
+    ".",
+    "CODE.bin",
+    "GEN8.bin",
+    "STRG.bin",
+  ]);
+});
+
+it.each([
+  ["complete", 0, "complete"],
+  ["cut short", 3, "unknown"],
+] as const)(
+  "extracts every chunk of a %s GameMaker data file through the public artifact route",
+  async (_, missing, coverage) => {
+    const directory = await createTestTempDirectory("rea-gamemaker-extract-");
+    const whole = gameMakerData();
+    const image = whole.subarray(0, whole.length - missing);
+    const path = await writeBytes("data.win", () => image)(directory);
+    const output = join(directory, "out");
+    const { normalized_result } = parseEvidence(
+      await runProviderAnalysis(path, "extract_artifact", {
+        output_root: output,
+      }).then(projectCliAnalysisResult),
+    );
+    const extraction = artifactExtractionResultSchema.parse(normalized_result);
+
+    expect(extraction.coverage.status).toBe(coverage);
+    expect(extraction.artifacts.map((row) => row.relative_path).sort()).toEqual(
+      ["CODE.bin", "GEN8.bin", "STRG.bin"],
+    );
+    for (const name of ["GEN8", "STRG", "CODE"]) {
+      const header = whole.indexOf(name, name === "GEN8" ? 8 : 0, "latin1");
+      const start = header + 8;
+      const end = start + whole.readUInt32LE(header + 4);
+      expect(
+        (await readFile(join(output, `${name}.bin`))).equals(
+          image.subarray(start, end),
+        ),
+        name,
+      ).toBe(true);
+    }
+  },
+);
 
 it("inventories a Nintendo 64 ROM in any byte order as n64-rom", async () => {
   const directory = await createTestTempDirectory("rea-n64-rom-");
