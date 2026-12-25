@@ -94,6 +94,7 @@ import { hasDotnetResourcesHeader } from "./managed/dotnetResources.js";
 import { hasDebPackageHeader } from "./deb/debPackage.js";
 import { hasHermesBytecodeHeader } from "./javascript/hermesBytecode.js";
 import { observePythonBytecodePrefix } from "./python/pythonBytecodeIdentity.js";
+import { hasPerfDataMagic } from "./perfData/perfDataFormat.js";
 import { hasEvtxHeader } from "./evtxArchive/evtxArchiveFormat.js";
 import { hasSqliteHeader } from "./sqliteFormat.js";
 import { hasTruncatedTarHeader, recognizeTarPrefix } from "./tarFormat.js";
@@ -120,6 +121,7 @@ export const STANDALONE_ARTIFACT_FORMATS = [
   "evtx",
   "sqlite",
   "windows-shortcut",
+  "perf-data",
   "python-pyc",
   "baml",
   "devicetree",
@@ -459,6 +461,7 @@ export const ARTIFACT_FORMAT_RECOGNIZERS = [
     hasWindowsShortcutHeader(prefix, fileSize)
       ? { state: "recognized", format: "windows-shortcut" }
       : undefined,
+  when("perf-data", hasPerfDataMagic),
   when("deb", hasDebPackageHeader),
   when("ar", (prefix) => arArchiveKind(prefix) !== undefined),
   ({ prefix, fileSize }) =>
