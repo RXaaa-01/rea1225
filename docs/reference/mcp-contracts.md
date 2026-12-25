@@ -38,6 +38,15 @@ Evidence ID. For the next request, keep the parent ID in `source.evidence_id`
 and copy `normalized_result.coverage.next_offset` into `view.offset`. A null
 offset ends the sequence.
 
+On an analysis page, `limitations` and `unknowns` describe the selected view.
+Use `normalized_result.parent_evidence_id` to find the original Evidence for
+source limitations. An empty list on a page does not establish that the source
+was complete. Pages keep their own coverage and warnings, including warnings
+that happen to match the source text. Summary views and summary collections
+continue to report source limitations within their display budgets. For the
+full record, read the parent with `evidence-json` or use the original file
+or inline input. A page alone does not retain a caller-supplied parent.
+
 Every successful result an REA tool returns puts all of its facts in
 `structuredContent`, and its first text block is the serialization of that
 same value, so an agent receives them whether its client forwards structured
@@ -1104,8 +1113,8 @@ Evidence. Native views select procedure, pseudocode, assembly, basic blocks,
 comments, callers/callees, references, unresolved calls, referenced strings and
 names, the native API record, and high-pcode facets without starting a provider. Native offset
 and limit default to 0 and 64; pseudocode uses UTF-16 code units and never
-splits surrogate pairs, while other pages count rows. Unavailable facts and
-provider limitations remain explicit. Source is
+splits surrogate pairs, while other pages count rows. Pages identify unavailable
+facts. Read the original provider limitations on the parent Evidence. Source is
 an exact same-session retained reference, portable inline Evidence, or an
 Evidence record or bundle file. When Evidence retention is available, inspecting
 a caller-supplied inline or file source retains the resulting view in the active

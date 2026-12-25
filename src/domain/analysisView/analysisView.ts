@@ -316,9 +316,18 @@ const prepareSelectedView = (
 ): AnalysisViewProjection => {
   const accumulator =
     accumulators.apiSurface ?? accumulators.manifest ?? accumulators.state;
+  const includeParentFacts =
+    view.kind === "summary" ||
+    ("collection" in view && view.collection === "summary") ||
+    view.kind === "cyclonedx";
   return createAnalysisViewProjection(
     (parent, bytes) =>
-      projectSelectedAnalysisView(parent, view, accumulators, bytes),
+      projectSelectedAnalysisView(
+        includeParentFacts ? parent : { ...parent, referenceParentFacts: true },
+        view,
+        accumulators,
+        bytes,
+      ),
     sealAnalysisView,
     accumulator === undefined
       ? undefined

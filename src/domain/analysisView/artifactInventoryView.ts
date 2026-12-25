@@ -1,3 +1,4 @@
+import { inheritedViewLimitations } from "./analysisViewCoverage.js";
 import { completeSummaryView, selectedReportView } from "./analysisViewBase.js";
 import {
   analysisViewInputError,
@@ -391,11 +392,13 @@ export const projectArtifactInventoryView = (
     inventory.manifest.root_format === "windows-prefetch" ||
     inventory.manifest.root_format === "romfs";
   const counts = inventoryCounts(source);
-  const limitations = uniqueSorted([
-    ...parent.limitations,
-    ...inventory.limitations,
-    ...(inspection?.limitations ?? []),
-  ]);
+  const limitations = uniqueSorted(
+    inheritedViewLimitations(
+      parent,
+      inventory.limitations,
+      inspection?.limitations ?? [],
+    ),
+  );
   const shared = {
     ...viewParentIdentity(parent, operation),
     artifact: {

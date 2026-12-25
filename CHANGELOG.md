@@ -1044,6 +1044,8 @@
 
 ### ⚠ BREAKING CHANGES
 
+- Read source limitations on the parent Evidence identified by `parent_evidence_id`. Analysis pages now use `limitations` and `unknowns` for the selected view, so an empty list no longer implies an unrestricted source. Summary views keep their original coverage and caveats. [#14113](https://github.com/morluto/rea/issues/14113). Thanks @iamcipherdev and @N0zoM1z0.
+
 - Expose IL2CPP file, output, native-image, structure and linking budgets as per-call parameters. Refusals now identify the controlling parameter and retain available source Evidence; existing defaults are preserved. [#14872](https://github.com/morluto/rea/pull/14872). Thanks @Plastic-time.
 
 - Add the per-call max_candidate_bytes budget for ELF debug-link inspection. Candidates above that budget now return a typed refusal with retained image Evidence instead of an unreadable-candidate success. The default remains 4,294,967,295 bytes. [#14863](https://github.com/morluto/rea/pull/14863). Thanks @Plastic-time.
