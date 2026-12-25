@@ -413,6 +413,7 @@ export type ProviderTargetSupport =
         | "target_role_unsupported"
         | "managed_target_unsupported";
       readonly reason: string;
+      readonly remediation?: string;
       readonly diagnostics: Readonly<Record<string, JsonValue>>;
     };
 

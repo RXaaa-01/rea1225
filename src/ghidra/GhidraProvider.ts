@@ -16,6 +16,8 @@ import {
 import {
   existingGhidraAnalysisProfile,
   ghidraPinnedLanguage,
+  ghidraContainerRecovery,
+  ghidraIntelHexUnsupportedReason,
   resolveGhidraAnalysisProfile,
 } from "./GhidraAnalysisProfile.js";
 import { ConfigurationError } from "../domain/configurationErrors.js";
@@ -300,13 +302,24 @@ export class GhidraProvider implements AnalysisProviderCandidate {
       executable_role: target.executableRole ?? null,
       managed: target.managed ?? null,
     };
-    if (target.kind !== "executable")
+    const hexReason = ghidraIntelHexUnsupportedReason(target, hostPlatform);
+    if (hexReason !== null)
+      return {
+        status: "unsupported",
+        code: "target_format_unsupported",
+        reason: hexReason,
+        diagnostics,
+      };
+    if (target.kind !== "executable") {
+      const remediation = ghidraContainerRecovery(target, hostPlatform);
       return {
         status: "unsupported",
         code: "target_kind_unsupported",
         reason: `Ghidra v1 imports executable targets, not ${target.kind} targets.`,
+        ...(remediation === undefined ? {} : { remediation }),
         diagnostics,
       };
+    }
     if (hostPlatform === "win32")
       return inspectWindowsP0TargetSupport(target, diagnostics);
     const processorReason =
@@ -585,7 +598,7 @@ export class GhidraProvider implements AnalysisProviderCandidate {
     const universalSlice =
       "universalSlice" in target ? target.universalSlice : undefined;
     const companionDsymSha256 =
-      installation.platform === "win32"
+      installation.platform === "win32" || target.format === "intel-hex-program"
         ? null
         : await ghidraCompanionDsymDigest(
             target.path,
