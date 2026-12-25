@@ -10,6 +10,8 @@
 
 - Return structured JSON or JSONL errors for invalid `rea completions` commands. [#23723](https://github.com/morluto/rea/issues/23723).
 
+- Infer the Swift runtime convention from library filenames in Apple app inventories. [#9796](https://github.com/morluto/rea/pull/9796). Thanks @liugedragon.
+
 - Locate nonzero block padding in plain and gzip tar archives and report unknown inventory coverage while retaining readable members. [#23551](https://github.com/morluto/rea/issues/23551).
 
 - Keep recorded limits and partial observations in successful CLI results unchanged. Only command failures get recovery flags from error details. [#18940](https://github.com/morluto/rea/issues/18940).
