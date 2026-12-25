@@ -90,6 +90,7 @@ import {
 } from "./firmware/devicetreeHeader.js";
 import { hasEspNvsHeader } from "./firmware/espNvsParser.js";
 import { arArchiveKind } from "./arFormat.js";
+import { hasCpioNewcHeader } from "./cpioFormat.js";
 import { hasDotnetResourcesHeader } from "./managed/dotnetResources.js";
 import { hasDebPackageHeader } from "./deb/debPackage.js";
 import { hasHermesBytecodeHeader } from "./javascript/hermesBytecode.js";
@@ -461,6 +462,7 @@ export const ARTIFACT_FORMAT_RECOGNIZERS = [
       : undefined,
   when("deb", hasDebPackageHeader),
   when("ar", (prefix) => arArchiveKind(prefix) !== undefined),
+  when("cpio", hasCpioNewcHeader),
   ({ prefix, fileSize }) =>
     hasDotnetResourcesHeader(prefix, fileSize)
       ? { state: "recognized", format: "dotnet-resources" }
